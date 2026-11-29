@@ -1,69 +1,62 @@
-import Image from "next/image";
-
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.js
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+'use client';
+import {useState,useEffect,useRef} from 'react';
+import {Box,Boxes,Layers3,FolderOpen,ChevronDown,ChevronRight,Plus,Play,Download,Check,Move,RotateCw,Scaling,MousePointer2,Grid2X2,Maximize,Undo2,Redo2,Volume2,Code2,Settings2,SlidersHorizontal,UserRound,Eye,EyeOff,TreePine,Mountain,Gem,House,Waypoints,Search,PanelTop,SquareTerminal,X,Copy,Trash2,Keyboard,Gamepad2,ArrowUpRight,Activity,Focus,LayoutTemplate,Braces,Package,Blocks,Monitor,FileCode2,ChevronsUpDown} from 'lucide-react';
+import Viewport from './Viewport';
+import {newProject,item,assets,uid,sounds,sound} from '../engine/world';
+import {BookOpen} from 'lucide-react';
+import {downloadProject,readProject} from '../engine/projectFile';
+import JSZip from 'jszip';
+const iconFor={player:UserRound,island:Mountain,cabin:House,bridge:Waypoints,pine:TreePine,rock:Mountain,crystal:Gem,model:Boxes};
+const tools=[['select',MousePointer2,'选择'],['translate',Move,'移动'],['rotate',RotateCw,'旋转'],['scale',Scaling,'缩放']];
+const soundNames={jump:'跳跃',coin:'拾取金币',click:'界面点击',portal:'传送'};
+function Btn({icon:I,title,onClick,on=false,...rest}){return <button className={'iconBtn '+(on?'on':'')} aria-label={title} title={title} onClick={onClick} {...rest}><I size={16}/></button>}
+function Section({icon:I,title,children}){return <details open className="section"><summary><I size={15}/>{title}<ChevronDown size={13}/></summary>{children}</details>}
+function Num({value,change,...rest}){return <input type="number" step="0.1" aria-label="数值" value={Number(Number(value).toFixed(2))} onChange={e=>change(Number(e.target.value))} {...rest}/>}
+function CodeEditor({value,save}){const ref=useRef(),cb=useRef(save);cb.current=save;useEffect(()=>{let closed=false,editor;async function load(){if(!window.require?.config){await new Promise((ok,fail)=>{const s=document.createElement('script');s.src='/monaco/vs/loader.js';s.onload=ok;s.onerror=fail;document.head.append(s)})}window.require.config({paths:{vs:'/monaco/vs'}});window.require(['vs/editor/editor.main'],()=>{if(closed)return;editor=window.monaco.editor.create(ref.current,{value,language:'javascript',theme:'vs-dark',automaticLayout:true,minimap:{enabled:false},fontSize:14,scrollBeyondLastLine:false});editor.onDidChangeModelContent(()=>cb.current(editor.getValue()))})}load();return()=>{closed=true;editor?.getModel()?.dispose();editor?.dispose()}},[]);return <div className="monaco" ref={ref}/>}
+export default function Home(){
+ const [p,P]=useState(null),[sid,Sid]=useState(''),[sel,Sel]=useState(''),[mode,Mode]=useState('design'),[tool,Tool]=useState('select'),[grid,Grid]=useState(true),[reset,Reset]=useState(0),[fps,Fps]=useState(0),[thumb,Thumb]=useState({}),[tab,Tab]=useState('assets'),[filter,Filter]=useState('全部'),[query,Query]=useState(''),[modal,Modal]=useState(''),[msg,Msg]=useState(''),[saved,Saved]=useState(true),[group,Group]=useState([]),[name,Name]=useState(''),[panel,Panel]=useState(''),[fold,Fold]=useState({}),[busy,Busy]=useState(false),[uiId,UiId]=useState('');
+ const projectInput=useRef(),[loadSerial,LoadSerial]=useState(0);
+ const past=useRef([]),future=useRef([]),frame=useRef(),timer=useRef(),dragUI=useRef(null);
+ useEffect(()=>{let v;try{v=JSON.parse(localStorage.getItem('f3d.project.v1'))}catch{}if(!v?.scenes?.length)v=newProject();P(v);Sid(v.scenes[0].id);Sel(v.scenes[0].objects[0].id)},[]);
+ useEffect(()=>{if(!p)return;Saved(false);const t=setTimeout(()=>{try{localStorage.setItem('f3d.project.v1',JSON.stringify(p));Saved(true)}catch{notify('本地存储空间不足，请导出备份')}},250);return()=>clearTimeout(t)},[p]);
+ useEffect(()=>{const f=e=>{if(e.source===frame.current?.contentWindow&&e.data==='f3d-ready')e.source.postMessage({f3d:p},'*')};window.addEventListener('message',f);return()=>window.removeEventListener('message',f)},[p]);
+ const scene=p?.scenes.find(s=>s.id===sid)||p?.scenes[0],obj=scene?.objects.find(o=>o.id===sel)||scene?.objects[0],u=p?.ui.find(u=>u.id===uiId)||p?.ui[0];
+ function notify(t){Msg(t);clearTimeout(timer.current);timer.current=setTimeout(()=>Msg(''),2400)}
+ function change(fn){const v=structuredClone(p);fn(v);past.current=[...past.current.slice(-49),p];future.current=[];P(v)}
+ const changeScene=fn=>change(v=>fn(v.scenes.find(s=>s.id===scene.id)));
+ const edit=(id,patch)=>changeScene(s=>Object.assign(s.objects.find(o=>o.id===id),patch));
+ function history(reverse){const a=reverse?future:past,b=reverse?past:future;if(a.current.length){b.current.push(p);P(a.current.pop())}}
+ function add(type,pos=[0,0,2]){const model=p.models.find(m=>m.id===type);const a=item(model?'model':type,model?.name||assets.find(a=>a[0]===type)?.[1]||type,pos,model?{children:structuredClone(model.children)}:{});changeScene(s=>s.objects.push(a));Sel(a.id);if(mode==='design')Tool('translate');notify('已添加'+a.name)}
+ function remove(id,blocksOnly=false){const o=scene.objects.find(o=>o.id===id);if(!o||o.type==='player'||(blocksOnly&&o.type!=='cube'))return;changeScene(s=>s.objects=s.objects.filter(o=>o.id!==id))}
+ function open(m){Modal(m);Name('');Group([]);Panel('')}
+ function addScene(){const s={id:uid(),name:name.trim()||'新场景',objects:[item('player','Player',[0,.1,0],{speed:5,jump:2,gravity:16}),item('cube','地面',[0,-1,0],{scale:[10,1,10],color:'#98b46c'})]};change(v=>v.scenes.push(s));Sid(s.id);Sel(s.objects[0].id);Modal('')}
+ function makeModel(){const children=structuredClone(scene.objects.filter(o=>group.includes(o.id)));const base=children[0].position.slice();children.forEach(c=>c.position=c.position.map((n,i)=>n-base[i]));change(v=>v.models.push({id:uid(),name:name.trim()||'组合模型',children}));Modal('');Tab('models');notify('模型已加入资源库')}
+ async function importProject(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;try{const next=readProject(await file.text());past.current=[...past.current.slice(-49),p];future.current=[];P(next);Sid(next.scenes[0].id);Sel(next.scenes[0].objects[0].id);LoadSerial(n=>n+1);Mode('design');Tool('select');Query('');Modal('');notify('工程已加载，可撤销')}catch(error){notify(error instanceof SyntaxError?'文件不是有效的 JSON':error.message)}}
+ async function exportGame(){Busy(true);try{const zip=new JSZip();await Promise.all(['index.html','game.js','game.css'].map(async f=>{const r=await fetch('/game/'+f);if(!r.ok)throw Error();zip.file(f,await r.arrayBuffer())}));zip.file('project.js','window.F3D_PROJECT='+JSON.stringify(p)+';');const url=URL.createObjectURL(await zip.generateAsync({type:'blob',compression:'DEFLATE'})),a=document.createElement('a');a.href=url;a.download=p.name+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);notify('游戏 ZIP 已导出')}catch{notify('导出失败，请重试')}finally{Busy(false)}}
+ useEffect(()=>{const key=e=>{if(!p||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.target.isContentEditable)return;if(e.key==='Escape'){Modal('');Panel('');return}if(modal)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();history(e.shiftKey)}else if(e.key==='Delete')remove(obj.id);else if(['v','w','e','r'].includes(e.key))Tool({v:'select',w:'translate',e:'rotate',r:'scale'}[e.key])};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)});
+ if(!p)return <main className="loading">F3D Engine</main>;
+ const IC=iconFor[obj.type]||Box;const uiEdit=patch=>change(v=>Object.assign(v.ui.find(a=>a.id===u.id),patch));
+ const groups=[['场景物体',scene.objects.filter(o=>!['pine','rock','crystal'].includes(o.type))],['自然环境',scene.objects.filter(o=>['pine','rock','crystal'].includes(o.type))]];
+ return <main className="studio">
+ <header><div className="brand"><span className="brandIcon"><Box size={24} strokeWidth={2.2}/></span>F3D <strong>Engine</strong><small>STUDIO</small></div><div className="project"><FolderOpen size={15}/>{p.name}<button title="项目设置" onClick={()=>open('settings')}><ChevronDown size={13}/></button></div><div className="headActions"><span className="save"><i/>{saved?'已保存':'保存中'}</span><button className="preview" onClick={()=>open('preview')}><Play size={14}/> 运行预览</button><button className="primary" onClick={exportGame} disabled={busy}><Download size={15}/>{busy?'导出中':'导出游戏'}</button></div></header>
+ <div className="workspace"><nav className="rail"><Btn icon={Layers3} title="场景层级" on={!modal} onClick={()=>Panel(panel==='left'?'':'left')}/><Btn icon={Boxes} title="模型库" onClick={()=>Tab('models')}/><Btn icon={LayoutTemplate} title="游戏 UI" onClick={()=>open('ui')}/><Btn icon={Braces} title="脚本编辑器" onClick={()=>open('code')}/><Btn icon={Volume2} title="音效库" onClick={()=>Tab('sound')}/><div className="spacer"/><Btn icon={SlidersHorizontal} title="属性检查器" onClick={()=>Panel(panel==='right'?'':'right')}/><Btn icon={Settings2} title="项目设置" onClick={()=>open('settings')}/><a className="iconBtn" aria-label="使用教程" title="使用教程" href="/tutorial" target="_blank" rel="noreferrer"><BookOpen size={17}/></a><Btn icon={Keyboard} title="操作说明" onClick={()=>open('help')}/></nav>
+ <aside className={'left side '+(panel==='left'?'mobileOpen':'')}><div className="panelTitle"><Layers3/>场景层级<Btn icon={Plus} title="添加物体" onClick={()=>open('add')}/></div><div className="search"><Search size={14}/><input placeholder="搜索物体…" value={query} onChange={e=>Query(e.target.value)}/></div><div className="tree"><div className="root"><ChevronDown size={13}/><Layers3 size={16}/>{scene.name}</div>{groups.map(([g,os])=><div key={g}><button className="group" onClick={()=>Fold({...fold,[g]:!(fold[g]??(g==='自然环境'))})}>{(fold[g]??(g==='自然环境'))&&!query?<ChevronRight/>:<ChevronDown/>}<FolderOpen/>{g}<small>{os.length}</small></button>{(!(fold[g]??(g==='自然环境'))||query)&&os.filter(o=>o.name.toLowerCase().includes(query.toLowerCase())).map(o=>{const I=iconFor[o.type]||Box;return <div key={o.id} className={'node '+(o.id===obj.id?'active':'')}><button onClick={()=>{Sel(o.id);Panel('')}}><I size={14}/>{o.name}</button><Btn icon={o.visible?Eye:EyeOff} title="切换可见性" onClick={()=>edit(o.id,{visible:!o.visible})}/></div>})}</div>)}</div><div className="sceneList"><div className="panelTitle">场景列表<small>{p.scenes.length}</small><Btn icon={Plus} title="新建场景" onClick={()=>open('scene')}/></div>{p.scenes.map((s,i)=><button className={s.id===scene.id?'current':''} key={s.id} onClick={()=>{Sid(s.id);Sel(s.objects[0].id);Reset(reset+1)}}><PanelTop size={15}/>{s.name}<em>{String(i+1).padStart(2,'0')}</em></button>)}</div></aside>
+ <section className="center"><div className="viewHead"><span><Box size={16}/>场景视图</span><div className="modes">{[['design','设计模式',MousePointer2],['build','搭建模式',Blocks]].map(([v,t,I])=><button key={v} className={mode===v?'chosen':''} onClick={()=>Mode(v)}><I size={13}/>{t}</button>)}</div></div>
+ <div className="view"><Viewport key={loadSerial} sceneId={scene.id} objects={scene.objects} selected={obj.id} select={Sel} edit={edit} add={add} remove={remove} mode={mode} tool={tool} reset={reset} grid={grid} fps={Fps} thumbnails={Thumb}/><div className="viewLabel"><i/>SCENE VIEW<span>/</span><b>{mode==='build'?'第一人称':'正交视图'}</b></div><div className="axis"><svg viewBox="0 0 64 60"><path d="M32 33V10" stroke="#9bcf79"/><path d="M32 33l20 10" stroke="#e18585"/><path d="M32 33L12 44" stroke="#93aade"/><text x="28" y="11" fill="#a4d481">Y</text><text x="50" y="48" fill="#ed9292">X</text><text x="4" y="49" fill="#9db7ec">Z</text><circle cx="32" cy="33" r="3" fill="#bfc4cf"/></svg></div>
+ {mode==='design'&&<div className="viewTools">{tools.map(([v,I,t])=><Btn key={v} icon={I} title={t} on={tool===v&&mode==='design'} onClick={()=>{Tool(v);Mode('design')}}/>)}<i/><Btn icon={Grid2X2} title="网格" on={grid} onClick={()=>Grid(!grid)}/><Btn icon={Focus} title="重置视角" onClick={()=>Reset(reset+1)}/></div>}<div className="viewFoot"><span><i/>{scene.objects.length} 个物体</span><small>WebGL</small></div></div>
+ <section className="library"><div className="libTabs">{[['assets','资源库',Package],['models','我的模型',Boxes],['sound','音效',Volume2]].map(([v,t,I])=><button key={v} className={tab===v?'active':''} onClick={()=>Tab(v)}><I size={15}/>{t}</button>)}<span className="spacer"/><Btn icon={Plus} title="创建组合模型" onClick={()=>open('model')}/></div>
+ {tab==='assets'?<><div className="filters">{[['全部','全部'],['Primitive','基础几何体'],['Nature','自然'],['Structure','建筑'],['Terrain','地形']].map(([v,t])=><button key={v} className={filter===v?'active':''} onClick={()=>Filter(v)}>{t}</button>)}<em>{assets.filter(a=>filter==='全部'||a[2]===filter).length} 项资源</em></div><div className="tiles">{assets.filter(a=>filter==='全部'||a[2]===filter).map(([v,t,cat])=><button className="tile" key={v} draggable onDragStart={e=>e.dataTransfer.setData('f3d',v)} onClick={()=>add(v)}><div>{thumb[v]&&<img src={thumb[v]} alt=""/>}<small><Box size={10}/></small></div><b>{t}</b><label>{cat}</label></button>)}</div></>:tab==='sound'?<div className="tiles">{sounds.map(v=><button className="soundTile" key={v} onClick={()=>sound(v)}><Volume2/>{soundNames[v]}<Play size={12}/></button>)}</div>:<div className="tiles"><button className="newModel" onClick={()=>open('model')}><Plus/>创建组合模型</button>{p.models.map(m=><button className="newModel" key={m.id} draggable onDragStart={e=>e.dataTransfer.setData('f3d',m.id)} onClick={()=>add(m.id)}><Boxes/>{m.name}</button>)}</div>}</section></section>
+ <aside className={'right side '+(panel==='right'?'mobileOpen':'')}><div className="panelTitle"><SlidersHorizontal/>属性检查器<span className="smallTag">INSPECTOR</span></div><div className="object"><div className="objectIcon"><IC size={23}/></div><div><input aria-label="物体名称" value={obj.name} onChange={e=>edit(obj.id,{name:e.target.value})}/><small>{obj.type==='player'?'玩家实体':obj.type.toUpperCase()}</small></div><Btn title="切换物体可见性" icon={obj.visible?Eye:EyeOff} onClick={()=>edit(obj.id,{visible:!obj.visible})}/></div>
+ <Section title="变换" icon={Move}>{[['position','位置'],['rotation','旋转'],['scale','缩放']].map(([k,t])=><div className="vector" key={k}><label>{t}</label><div>{obj[k].map((n,i)=><span key={i}><b className={'xyz x'+i}>{'XYZ'[i]}</b><Num aria-label={t+'XYZ'[i]} value={k==='rotation'?n*180/Math.PI:n} change={v=>edit(obj.id,{[k]:obj[k].map((old,j)=>i===j?(k==='rotation'?v*Math.PI/180:v):old)})}/></span>)}</div></div>)}</Section>
+ {obj.type==='player'?<Section title="玩家控制器" icon={Gamepad2}>{[['speed','移动速度','m/s',15],['jump','跳跃高度','m',8],['gravity','重力','m/s²',40]].map(([k,t,unit,max])=><div className="slider" key={k}><label>{t}<small>{unit}</small></label><div><input aria-label={t} type="range" min=".1" max={max} step=".1" value={obj[k]} style={{'--val':obj[k]/max*100+'%'}} onChange={e=>edit(obj.id,{[k]:+e.target.value})}/><Num aria-label={t+'数值'} value={obj[k]} change={v=>edit(obj.id,{[k]:Math.max(.1,v)})}/></div></div>)}</Section>:<Section title="物体设置" icon={Settings2}>{['cube','sphere','pyramid'].includes(obj.type)&&<label className="formRow">材质颜色<input type="color" value={obj.color||'#af9adb'} onChange={e=>edit(obj.id,{color:e.target.value})}/></label>}<button className="wide" onClick={()=>{const c=structuredClone(obj);c.id=uid();c.name+=' 副本';c.position[0]+=1;changeScene(s=>s.objects.push(c));Sel(c.id)}}><Copy size={14}/>复制物体</button><button className="wide" onClick={()=>remove(obj.id)}><Trash2 size={14}/>删除物体</button></Section>}
+ <Section title="行为脚本" icon={FileCode2}><button className="scriptFile" onClick={()=>open('code')}><b>JS</b>{obj.type}.js<ArrowUpRight size={14}/></button></Section></aside></div>
+ <footer><span><i/>引擎就绪</span><span className="statusProject">本地工作区</span><span className="spacer"/><button onClick={()=>history(false)} disabled={!past.current.length} title="撤销"><Undo2 size={13}/></button><button onClick={()=>history(true)} disabled={!future.current.length} title="重做"><Redo2 size={13}/></button><span><Activity size={12}/>{fps} FPS</span><span>F3D Engine v0.1</span></footer>
+ {msg&&<div className="toast"><Check size={14}/>{msg}</div>}
+ {modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)Modal('')}}><section className={'dialog '+(['code','preview','ui'].includes(modal)?'large':'')}><div className="dialogTitle">{({preview:'游戏预览',add:'添加物体',scene:'新建场景',model:'创建组合模型',settings:'项目设置',code:obj.name+' / JavaScript',ui:'游戏 UI 编辑器',help:'操作说明'})[modal]}<Btn title="关闭" icon={X} onClick={()=>Modal('')}/></div>
+ {modal==='preview'?<iframe title="游戏预览" ref={frame} src="/game/index.html"/>:modal==='code'?<><CodeEditor value={obj.script} save={s=>edit(obj.id,{script:s})}/><details className="api"><summary>脚本 API · 每帧执行，dt 为秒</summary><pre>{'api.move(x, y, z)   api.scale(x, y, z)\napi.camera(x, y, z)   api.follow()\napi.scene("场景名称")   api.sound("coin")\napi.show()   api.hide()   api.save()\n\n示例：api.move(0, dt * 0.2, 0)'}</pre></details></>:modal==='ui'?<div className="dialogBody"><div className="uiBoard" onPointerMove={e=>{if(!dragUI.current)return;const b=e.currentTarget.getBoundingClientRect();const id=dragUI.current;change(v=>Object.assign(v.ui.find(x=>x.id===id),{x:Math.max(0,Math.min(95,(e.clientX-b.left)/b.width*100)),y:Math.max(0,Math.min(94,(e.clientY-b.top)/b.height*100))}))}} onPointerUp={()=>dragUI.current=null}>{p.ui.map(a=><button key={a.id} className={a.id===u?.id?'selected':''} style={{left:a.x+'%',top:a.y+'%',color:a.color,fontSize:a.size}} onPointerDown={e=>{UiId(a.id);dragUI.current=a.id;e.currentTarget.setPointerCapture(e.pointerId)}}>{a.text}</button>)}</div><button className="wide" onClick={()=>{const a={id:uid(),text:'新文本',x:40,y:50,color:'#ffffff',size:18};change(v=>v.ui.push(a));UiId(a.id)}}><Plus size={15}/>添加文本</button>{u&&<><label className="formRow">文字<input value={u.text} onChange={e=>uiEdit({text:e.target.value})}/></label><label className="formRow">字号<Num value={u.size} change={v=>uiEdit({size:Math.max(8,v)})}/></label><label className="formRow">颜色<input type="color" value={u.color} onChange={e=>uiEdit({color:e.target.value})}/></label><button className="wide" onClick={()=>change(v=>v.ui=v.ui.filter(a=>a.id!==u.id))}><Trash2 size={14}/>删除文本</button></>}</div>:<div className="dialogBody">
+ {modal==='add'&&assets.map(([v,t])=><button key={v} className="assetRow" onClick={()=>{add(v);Modal('')}}>{thumb[v]&&<img src={thumb[v]} alt=""/>}{t}<Plus size={14}/></button>)}
+ {(modal==='model'||modal==='scene')&&<><label className="formRow">名称<input autoFocus value={name} placeholder={modal==='scene'?'新场景':'组合模型'} onChange={e=>Name(e.target.value)}/></label>{modal==='model'&&<div className="checkList">{scene.objects.filter(o=>o.type!=='player').map(o=><label key={o.id}><input type="checkbox" checked={group.includes(o.id)} onChange={()=>Group(group.includes(o.id)?group.filter(a=>a!==o.id):[...group,o.id])}/>{o.name}</label>)}</div>}<button className="primary wide" disabled={modal==='model'&&group.length<2} onClick={modal==='model'?makeModel:addScene}>创建{modal==='model'?'模型':'场景'}</button></>}
+ {modal==='settings'&&<><div className="projectFiles"><button onClick={()=>downloadProject(p)}><Download size={15}/>导出工程</button><button onClick={()=>projectInput.current.click()}><FolderOpen size={15}/>加载工程</button><input hidden ref={projectInput} type="file" accept=".json,.f3d" onChange={importProject}/></div><label className="formRow">游戏初始视角<select value={p.viewMode||'third'} onChange={e=>change(v=>v.viewMode=e.target.value)}><option value="first">第一人称</option><option value="third">第三人称</option></select></label><label className="formRow">项目名称<input value={p.name} onChange={e=>change(v=>v.name=e.target.value)}/></label><label className="formRow">当前场景<input value={scene.name} onChange={e=>changeScene(s=>s.name=e.target.value)}/></label>{[['title','菜单标题'],['start','开始按钮'],['resume','读档按钮']].map(([k,t])=><label className="formRow" key={k}>{t}<input value={p.menu[k]} onChange={e=>change(v=>v.menu[k]=e.target.value)}/></label>)}<label className="formRow">启动时显示引擎闪屏<input type="checkbox" checked={p.menu.splash} onChange={e=>change(v=>v.menu.splash=e.target.checked)}/></label></>}
+ {modal==='help'&&[['旋转视角','拖动空白处'],['调整距离','滚轮 / 双指缩放'],['选择 / 移动 / 旋转 / 缩放','V / W / E / R'],['搭建 / 移除方块','左键 / 右键'],['撤销 / 重做','Ctrl+Z / Ctrl+Shift+Z'],['游戏移动 / 跳跃','WASD / 空格'],['暂停与存档','Esc / 暂停按钮']].map(([k,t])=><div className="formRow" key={k}>{k}<small>{t}</small></div>)}</div>}</section></div>}
+ </main>
 }

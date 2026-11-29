@@ -19,6 +19,8 @@
 
 # production
 /build
+/public/monaco/
+/public/game/game.js
 
 # misc
 .DS_Store
