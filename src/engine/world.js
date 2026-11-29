@@ -1,3 +1,4 @@
+import {applySurface} from './materials';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -9,6 +10,9 @@ export const assets = [
 export const uid=()=>crypto.randomUUID();
 export function item(type,name,pos=[0,0,0],extra={}) {
  return {id:uid(),type,name,position:pos,rotation:[0,0,0],scale:[1,1,1],visible:true,script:'',...extra};
+}
+export function emptyProject(name='未命名工程'){
+ return {id:uid(),name,scenes:[{id:uid(),name:'场景 1',objects:[]}],models:[],items:[],ui:[],menu:{title:name,start:'开始游戏',resume:'继续游戏',splash:true}};
 }
 export function newProject(){
  const objects=[item('player','Player',[1,0.05,2],{speed:5,jump:2,gravity:16}),item('island','Floating Island'),item('cabin','Forest Cabin',[-2.4,0,0.1],{rotation:[0,-0.16,0]}),item('bridge','Wooden Bridge',[1,0.12,0.2])];
@@ -55,10 +59,11 @@ export function makeMesh(o){
  else if(o.type==='pyramid')cone(.64,1,3,o.color||'#dea75c',0,.5,0);
  else box(1,1,1,o.color||'#af9adb',0,.5,0);
  // Batch each prefab into vertex-colored geometry for a single draw call.
- if(!o.children){const parts=g.children.map(m=>{m.updateMatrix();const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();geo.applyMatrix4(m.matrix);geo.deleteAttribute('uv');const colors=new Float32Array(geo.attributes.position.count*3);for(let i=0;i<colors.length;i+=3)m.material.color.toArray(colors,i);geo.setAttribute('color',new T.BufferAttribute(colors,3));m.geometry.dispose();m.material.dispose();return geo});g.clear();const combined=mergeGeometries(parts);parts.forEach(p=>p.dispose());const m=new T.Mesh(combined,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));m.castShadow=m.receiveShadow=true;g.add(m)}
+ if(!o.children && Object.values(o.textures||{}).some(Boolean)){g.children.forEach(m=>applySurface(m,o))}
+ else if(!o.children){const parts=g.children.map(m=>{m.updateMatrix();const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();geo.applyMatrix4(m.matrix);geo.deleteAttribute('uv');const colors=new Float32Array(geo.attributes.position.count*3);for(let i=0;i<colors.length;i+=3)m.material.color.toArray(colors,i);geo.setAttribute('color',new T.BufferAttribute(colors,3));m.geometry.dispose();m.material.dispose();return geo});g.clear();const combined=mergeGeometries(parts);parts.forEach(p=>p.dispose());const m=new T.Mesh(combined,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));m.castShadow=m.receiveShadow=true;g.add(m)}
  g.position.fromArray(o.position);g.rotation.set(...o.rotation);g.scale.fromArray(o.scale);g.visible=o.visible;g.userData.id=o.id;return g;
 }
 export function lighting(scene){scene.add(new T.HemisphereLight(0xfff4e7,0xc1adc7,2.1));const sun=new T.DirectionalLight(0xffebcd,2.15);sun.position.set(-7,14,8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;sun.shadow.normalBias=.025;scene.add(sun)}
-export function dispose(root){root.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()})}
+export function dispose(root){root.traverse(o=>{o.geometry?.dispose();for(const m of new Set([o.material].flat().filter(Boolean))){m.map?.dispose();m.dispose()}})}
 export const sounds=['jump','coin','click','portal'];
 export function sound(name){const a=new AudioContext(),osc=a.createOscillator(),gain=a.createGain();const f={jump:[230,620],coin:[790,1320],click:[320,180],portal:[150,900]}[name]||[300,450];osc.type=name==='coin'?'sine':'triangle';osc.frequency.setValueAtTime(f[0],a.currentTime);osc.frequency.exponentialRampToValueAtTime(f[1],a.currentTime+.16);gain.gain.setValueAtTime(.12,a.currentTime);gain.gain.exponentialRampToValueAtTime(.001,a.currentTime+.23);osc.connect(gain).connect(a.destination);osc.start();osc.stop(a.currentTime+.25);osc.onended=()=>a.close()}

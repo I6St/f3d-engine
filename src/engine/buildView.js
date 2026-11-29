@@ -4,7 +4,7 @@ export function createBuildView(canvas, action) {
   const camera = new T.PerspectiveCamera(72,1,.04,300);
   camera.rotation.order='YXZ';
   const keys=new Set(), move=new T.Vector3(), axis=new T.Vector3(0,1,0);
-  let enabled=false, held=null;
+  let enabled=false, held=null,rightStart=null;
   canvas.tabIndex=0;
   function reset(player) {
     camera.position.fromArray(player?.position || [0,0,0]);
@@ -13,7 +13,7 @@ export function createBuildView(canvas, action) {
     camera.updateMatrixWorld();
   }
   function stop() {
-    keys.clear(); held=null;
+    keys.clear(); held=null;rightStart=null;
     if(document.pointerLockElement===canvas) document.exitPointerLock();
   }
   function key(e) {
@@ -24,6 +24,7 @@ export function createBuildView(canvas, action) {
   function down(e) {
     if(!enabled)return;
     canvas.focus({preventScroll:true});
+    if(e.pointerType==='mouse' && e.button===2){rightStart=performance.now();canvas.setPointerCapture(e.pointerId);return}
     if(e.pointerType==='mouse' && document.pointerLockElement===canvas){action(e.button);return}
     held={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
     canvas.setPointerCapture(e.pointerId);
@@ -37,13 +38,15 @@ export function createBuildView(canvas, action) {
     camera.updateMatrixWorld();
   }
   function up(e) {
+    if(e.type==='pointercancel'){rightStart=null;held=null;return}
+    if(enabled && e.button===2 && rightStart!==null){const large=performance.now()-rightStart>=350;rightStart=null;action(2,large);return}
     if(enabled && held && !held.moved && document.pointerLockElement!==canvas && e.pointerType==='mouse')action(e.button);
     held=null;
   }
   function lockChange(){held=null;if(document.pointerLockElement!==canvas)keys.clear()}
   const events=[[canvas,'keydown',key],[canvas,'keyup',key],[canvas,'pointerdown',down],[canvas,'pointermove',look],[canvas,'pointerup',up],[canvas,'pointercancel',up],[canvas,'blur',stop],[window,'blur',stop],[document,'pointerlockchange',lockChange]];
   events.forEach(([el,type,fn])=>el.addEventListener(type,fn));
-  return {camera,reset,stop,keys,action,
+  return {camera,reset,stop,keys,action,get preview(){return enabled&&rightStart!==null&&performance.now()-rightStart>=350},
     enable(value){enabled=value;if(!value)stop()},
     step(dt){move.set(+keys.has('KeyD')-keys.has('KeyA'),+keys.has('Space')-Number(keys.has('ShiftLeft')||keys.has('ShiftRight')),+keys.has('KeyS')-keys.has('KeyW'));move.normalize().applyAxisAngle(axis,camera.rotation.y);camera.position.addScaledVector(move,dt*5);camera.updateMatrixWorld()},
     dispose(){stop();events.forEach(([el,type,fn])=>el.removeEventListener(type,fn))}
