@@ -1,5 +1,5 @@
 export const signatures={
- move:'(x:number, y:number, z:number):void',scale:'(x:number, y?:number, z?:number):void',
+ onFrame:'(callback:(dt:number)=>void):()=>void',move:'(x:number, y:number, z:number):void',scale:'(x:number, y?:number, z?:number):void',
  position:'(x:number, y:number, z:number):void',rotate:'(x:number, y:number, z:number):void',
  show:'():void',hide:'():void',camera:'(x:number, y:number, z:number):void',follow:'():void',
  scene:'(id:string):void',sound:'(name:"jump"|"coin"|"click"|"portal"):void',save:'():void',
@@ -11,7 +11,7 @@ export const signatures={
  onCollision:'(targetId:string, callback:(other:F3D)=>void):void'
 };
 export const docs={
- move:['按三个轴的增量移动物体。每帧移动时乘以 dt 可保持速度一致。','api.move(dt * 2, 0, 0)'],
+ onFrame:['注册逐帧回调，dt 以秒为单位。游戏暂停时停止，返回函数可取消注册。','api.onFrame(dt => update(dt))'],move:['按三个轴的增量移动物体。每帧移动时乘以 dt 可保持速度一致。','api.move(dt * 2, 0, 0)'],
  scale:['设置各轴缩放倍数。省略 y、z 时使用 x 的值。','api.scale(2)'],
  position:['设置物体在场景中的坐标。','api.position(3, 0, 1)'],
  rotate:['设置各轴的绝对旋转角度，单位为弧度。','api.rotate(0, Math.PI / 2, 0)'],

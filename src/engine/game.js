@@ -19,8 +19,28 @@ function boot(project){
  const deaths=new Map();let dying=false;
  function die(reason='script'){if(!running||!player||dying)return;dying=true;player.position.fromArray(props.position);vy=0;ground=false;for(const fn of deaths.values()){try{fn(reason)}catch(e){msg(e.message)}}dying=false}
  let contacts=new Map(),handles=new Map(),mainState={};
+ let compileScript=null;
+ const frameCallbacks=new Set();
+ function onFrame(callback){frameCallbacks.add(callback);return ()=>frameCallbacks.delete(callback)}
+ function startScripts(){
+   mainState={};scripts.clear();frameCallbacks.clear();
+   const api=new Proxy({}, {get:(_,key)=>key==='state'?mainState:handle(player)[key]});
+   // Direct eval keeps object and item functions in this game's main lexical scope.
+   const compiler="return source => eval('(function(api, dt){' + source + '\\n})')";
+   try{compileScript=new Function('api', (project.mainScript||'')+'\n;'+compiler)(api)}
+   catch(e){msg('main.js · '+e.message);compileScript=null}
+   if(typeof compileScript!=='function')compileScript=(source)=>new Function('api','dt',source);
+   bindScripts();
+ }
+ function bindScripts(){
+   updates=[];if(!compileScript)return;
+   for(const o of active.objects.filter(o=>o.script?.trim())){
+     const api=handle(objects.find(m=>m.userData.id===o.id));
+     try{const script=compileScript(o.script);updates.push({name:o.name,fn:dt=>script(api,dt)})}catch(e){msg(o.name+' · '+e.message)}
+   }
+ }
  const listeners=new Map(),interact=el('interact'),scripts=new Map();let nearby=null;
- const bag=inventory(project,camera,world,entry=>{if(!running)return;try{if(!scripts.has(entry.id))scripts.set(entry.id,new Function('api','dt',entry.script||''));scripts.get(entry.id)(handle(player),0)}catch(e){msg(entry.name+' · '+e.message)}});
+ const bag=inventory(project,camera,world,entry=>{if(!running)return;try{if(!scripts.has(entry.id))scripts.set(entry.id,compileScript(entry.script||''));scripts.get(entry.id)(handle(player),0)}catch(e){msg(entry.name+' · '+e.message)}});
  function nearest(){let closest=null,best=Infinity;const box=new T.Box3();for(const m of objects){const cfg=m.userData.interaction;if(!cfg?.enabled||!m.visible||m===player)continue;const distance=box.setFromObject(m).distanceToPoint(player.position);if(distance<=cfg.range&&distance<best){closest=m;best=distance}}return closest}
  function activate(){if(!running)return;const m=nearest();try{if(m)listeners.get(m)?.(handle(player))}catch(e){msg(e.message)}}
  interact.onclick=activate;
@@ -28,7 +48,7 @@ function boot(project){
    if(handles.has(m))return handles.get(m);
    const id=m.userData.id;
    const api={id,state:{},move:(x,y,z)=>m.position.add(new T.Vector3(x,y,z)),scale:(x,y=x,z=x)=>m.scale.set(x,y,z),position:(x,y,z)=>m.position.set(x,y,z),rotate:(x,y,z)=>m.rotation.set(x,y,z),show:()=>m.visible=true,hide:()=>m.visible=false,camera:(x,y,z)=>{customCamera=true;camera.position.set(x,y,z);camera.lookAt(player.position)},follow:()=>customCamera=false,scene:id=>pendingScene=id,sound,save,
-     ...gameUi.api,toast:msg,dialog,die,onDeath:fn=>deaths.set(m,fn),...bag.api,onInteract:callback=>listeners.set(m,callback),
+     ...gameUi.api,onFrame,toast:msg,dialog,die,onDeath:fn=>deaths.set(m,fn),...bag.api,onInteract:callback=>listeners.set(m,callback),
      object:id=>{const target=objects.find(o=>o.userData.id===id);return target?handle(target):null},
      spawn:(modelId,instanceId,x=0,y=0,z=0)=>{const model=project.models.find(o=>o.id===modelId);if(!model||!instanceId||api.object(instanceId))throw Error('模型 ID 不存在或实例 ID 已占用');const obj=makeMesh({id:instanceId,children:model.children,position:[x,y,z],rotation:[0,0,0],scale:[1,1,1],visible:true});obj.userData.modelId=modelId;root.add(obj);objects.push(obj);return handle(obj)},
      onCollision:(target,callback)=>{const key=JSON.stringify([id,target]);const entry=contacts.get(key)||{m,target,inside:false};entry.callback=callback;contacts.set(key,entry)}
@@ -43,16 +63,14 @@ function boot(project){
  const next=project.scenes.find(s=>s.id===id||s.name===id)||project.scenes[0];if(!next.objects.some(o=>o.type==='player')){if(running)menu(true);msg('此场景没有玩家，请在编辑器中添加玩家');return false}active=next;deaths.clear();dispose(root);root.clear();updates=[];objects=[];contacts.clear();handles.clear();listeners.clear();nearby=null;customCamera=false;
  for(const o of active.objects){const m=makeMesh(o);m.userData.interaction=o.interaction;root.add(m);objects.push(m);const v=saved?.objects.find(p=>p.id===o.id);if(v){m.position.fromArray(v.position);m.rotation.set(...v.rotation);m.scale.fromArray(v.scale);m.visible=v.visible}if(o.type==='player'){player=m;props=o;m.traverse(part=>part.layers.set(1))}}
  for(const v of saved?.objects||[]){if(!v.modelId||!project.models.some(m=>m.id===v.modelId))continue;const h=handle(player).spawn(v.modelId,v.id,...v.position);h.scale(...v.scale);h.rotate(...v.rotation);if(!v.visible)h.hide()}
- for(const o of [...active.objects,{id:player.userData.id,name:'main.js',script:project.mainScript,main:true}].filter(o=>o.script?.trim())){const m=objects.find(m=>m.userData.id===o.id);
- const api=o.main?{...handle(m),state:mainState}:handle(m);
- try{const fn=new Function('api','return (dt)=>{'+o.script+'\n}')(api);updates.push({fn,name:o.name})}catch(e){msg(o.name+' · '+e.message)}}
+ bindScripts();
  if(saved)bag.reset(props,saved.inventory,saved.item);
  vy=0;ground=false;firstPerson=saved?.firstPerson??firstPerson;yaw=saved?.yaw??.5;pitch=saved?.pitch??(firstPerson?.05:.52);camera.layers.enable(1);
  camera.position.set(12,10,16);camera.lookAt(0,0,0);return true;
  }
  function menu(paused=false){running=false;if(document.pointerLockElement===r.domElement)document.exitPointerLock();el('perspective').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.y=0;el('touch').hidden=el('pause').hidden=el('hud').hidden=true;const m=el('menu');m.hidden=false;m.replaceChildren();const h=document.createElement('h1');h.textContent=project.menu.title;m.append(h);
  const btn=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;m.append(b)};
- if(paused){btn('返回游戏',play);btn('保存进度',save);btn('主菜单',()=>menu())}else{btn(project.menu.start,()=>{firstPerson=project.viewMode==='first';mainState={};gameUi.reset();if(setup(project.scenes[0].id)){bag.reset(props);play()}});let slot;try{slot=JSON.parse(localStorage.getItem(saveKey))}catch{}if(slot)btn(project.menu.resume,()=>{if(setup(slot.scene,slot))play()})}}
+ if(paused){btn('返回游戏',play);btn('保存进度',save);btn('主菜单',()=>menu())}else{btn(project.menu.start,()=>{firstPerson=project.viewMode==='first';mainState={};gameUi.reset();if(setup(project.scenes[0].id)){bag.reset(props);play();startScripts()}});let slot;try{slot=JSON.parse(localStorage.getItem(saveKey))}catch{}if(slot)btn(project.menu.resume,()=>{if(setup(slot.scene,slot)){play();startScripts()}})}}
  function switchView(){firstPerson=!firstPerson;customCamera=false;pitch=firstPerson?0:.52;el('perspective').textContent=firstPerson?'第一人称':'第三人称';if(!firstPerson&&document.pointerLockElement===r.domElement)document.exitPointerLock()}
  el('perspective').onclick=switchView;
  function play(){el('perspective').hidden=false;el('perspective').textContent=firstPerson?'第一人称':'第三人称';el('menu').hidden=true;el('pause').hidden=el('hud').hidden=false;el('touch').hidden=!touch;running=true;window.focus()}
@@ -74,6 +92,7 @@ function boot(project){
  ray.far=100;ray.set(player.position.clone().add(new T.Vector3(0,.28,0)),down);const floor=ray.intersectObjects(solids,true)[0]?.point.y??-100;vy-=(props.gravity||16)*dt;player.position.y+=vy*dt;if(vy<=0&&player.position.y<=floor){player.position.y=floor;vy=0;ground=true}else ground=false;if(player.position.y< -12)die('fall');
  if(firstPerson&&!customCamera){camera.layers.disable(1);camera.position.copy(player.position);camera.position.y+=1.32*player.scale.y;camera.rotation.order='YXZ';camera.rotation.set(-pitch,yaw,0)}else camera.layers.enable(1);
  if(!customCamera&&!firstPerson){const p=player.position;camera.position.set(p.x+Math.sin(yaw)*7*Math.cos(pitch),p.y+1+7*Math.sin(pitch),p.z+Math.cos(yaw)*7*Math.cos(pitch));camera.lookAt(p.x,p.y+.9,p.z)}
+ for(const cb of [...frameCallbacks]){try{cb(dt)}catch(e){msg('onFrame · '+e.message);frameCallbacks.delete(cb)}}
  for(const u of updates){try{u.fn(dt)}catch(e){msg(u.name+' · '+e.message);u.fn=()=>{}}}runContacts();if(pendingScene){const id=pendingScene;pendingScene=null;setup(id)}
  }nearby=running?nearest():null;interact.hidden=!nearby;if(nearby)interact.textContent='E · '+(nearby.userData.interaction.prompt||'交互');if(player)bag.frame(player,firstPerson&&!customCamera,running&&!popup.open&&!gameUi.panel.open);r.render(world,camera)});
 }

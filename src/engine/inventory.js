@@ -17,14 +17,15 @@ export function inventory(project,camera,world,onUse){
    held.scale.setScalar(s);held.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-s);hand.add(held);
 
  }
+ const label=document.createElement('output');label.id='heldName';bar.before(label);
  function render(){
    bar.replaceChildren();panel.replaceChildren();const title=document.createElement('h3');title.textContent='背包 · '+(slots.cells.length-slots.hotbar)+' 格';panel.append(title);
-   slots.cells.forEach((s,i)=>{const entry=s&&slots.items.get(s.id),b=document.createElement('button');b.type='button';b.title=entry?.name||'空槽';if(entry?.icon){const img=document.createElement('img');img.src=entry.icon;img.alt='';b.append(img)}b.append(document.createTextNode((i<slots.hotbar?((i+1)%10)+' ':'')+(entry?entry.name+' ×'+s.count:'空')));
+   slots.cells.forEach((s,i)=>{const entry=s&&slots.items.get(s.id),b=document.createElement('button');b.type='button';b.className='itemSlot';b.title=entry?.name||'空槽';b.setAttribute('aria-label',b.title);if(i<slots.hotbar){const key=document.createElement('small');key.textContent=(i+1)%10;b.append(key)}if(entry){const img=document.createElement('img');img.src=entry.icon||'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"%3E%3Cpath d="M16 2 29 9 16 17 3 9Z" fill="%23cfb2f3"/%3E%3Cpath d="M3 10 15 18v13L3 23Z" fill="%23917bab"/%3E%3Cpath d="m17 18 12-8v13l-12 8Z" fill="%23ac93cd"/%3E%3C/svg%3E';img.alt='';b.append(img);const count=document.createElement('b');count.textContent=s.count;b.append(count)}
      if(i<slots.hotbar){b.setAttribute('aria-pressed',String(i===slots.selected));b.onclick=()=>select(i);bar.append(b)}
      else{b.onclick=()=>{const j=slots.selected;[slots.cells[i],slots.cells[j]]=[slots.cells[j],slots.cells[i]];render()};panel.append(b)}
    });
    const close=document.createElement('button');close.textContent='关闭';close.onclick=()=>panel.close();panel.append(close);
-   updateHand(slots.items.get(slots.cells[slots.selected]?.id)||null);
+   updateHand(slots.items.get(slots.cells[slots.selected]?.id)||null);label.textContent=current?.name||'';
  }
  function toggle(){if(panel.open){panel.close();return}if(!playing)return;if(document.pointerLockElement)document.exitPointerLock();panel.showModal()}
  open.onclick=toggle;
@@ -42,7 +43,7 @@ export function inventory(project,camera,world,onUse){
  }
  const api={giveItem:(id,n)=>{const changed=slots.give(id,n);if(changed)render();return changed},removeItem:(id,n)=>{const changed=slots.take(id,n);if(changed)render();return changed},itemCount:id=>slots.count(id),setBackpackSize:n=>{const ok=slots.resize(n);if(ok)render();return ok},equip};
  return {api,equip,select,toggle,get opened(){return panel.open},cycle:delta=>select((slots.selected+Math.sign(delta)+slots.hotbar)%slots.hotbar),use:useCurrent,id:()=>current?.id,reset,snapshot:()=>({capacity:slots.cells.length-slots.hotbar,cells:slots.cells,selected:slots.selected}),
-   frame(player,first,active){playing=active;hand.visible=active&&!!current;bar.hidden=!active;open.hidden=!active;use.hidden=!active||!current||!matchMedia('(pointer:coarse)').matches;
+   frame(player,first,active){playing=active;label.hidden=!active||!current;hand.visible=active&&!!current;bar.hidden=!active;open.hidden=!active;use.hidden=!active||!current||!matchMedia('(pointer:coarse)').matches;
      if(!current)return;
      if(first){camera.add(hand);hand.position.set(.22,-.18,-.55);hand.rotation.set(.1,-.4,0)}
      else{world.add(hand);const offset=new T.Vector3(.32,.72,.13).applyQuaternion(player.quaternion);hand.position.copy(player.position).add(offset);hand.quaternion.copy(player.quaternion)}
