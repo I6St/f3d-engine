@@ -33,9 +33,9 @@ export function packTextures(project,zip){
  function visit(o){
    for(const url of Object.values(o.textures||{})){
      if(!url||seen.has(url))continue;
-     const match=/^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(url);
+     const match=/^data:image\/(png|jpeg|webp|svg\+xml);base64,(.+)$/.exec(url);
      if(!match)continue;
-     const path='textures/'+(seen.size+1)+'.'+match[1];
+     const path='textures/'+(seen.size+1)+'.'+(match[1]==='svg+xml'?'svg':match[1]);
      zip.file(path,match[2],{base64:true});seen.set(url,path);
    }
    o.children?.forEach(visit);

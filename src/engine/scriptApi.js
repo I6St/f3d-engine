@@ -1,4 +1,7 @@
 export const signatures={
+ setPlayerModel:'(modelId:string):boolean',lookAt:'(targetId:string):boolean',forcePerspective:'(mode:"first"|"third"|"free"):boolean',sleep:'(ms:number):Promise<void>',
+ setFontSize:'(id:string,size:number):boolean',setColor:'(id:string,color:string):boolean',setDevice:'(id:string,device:"all"|"mobile"|"desktop"):boolean',
+ onKey:'(code:string,callback:(code:string)=>void,phase?:"down"|"up"):()=>void',onMouse:'(button:number,callback:(button:number)=>void,phase?:"down"|"up"):()=>void',
  onFrame:'(callback:(dt:number)=>void):()=>void',move:'(x:number, y:number, z:number):void',scale:'(x:number, y?:number, z?:number):void',
  position:'(x:number, y:number, z:number):void',rotate:'(x:number, y:number, z:number):void',
  show:'():void',hide:'():void',camera:'(x:number, y:number, z:number):void',follow:'():void',
@@ -11,6 +14,15 @@ export const signatures={
  onCollision:'(targetId:string, callback:(other:F3D)=>void):void'
 };
 export const docs={
+ setPlayerModel:['按模型 ID 更换玩家外观；空字符串恢复默认玩家。','api.setPlayerModel("hero")'],
+ lookAt:['让当前物体的本地正 Z 轴指向目标物体。目标不存在时返回 false。','api.lookAt("door")'],
+ forcePerspective:['锁定第一或第三人称；free 解除锁定。','api.forcePerspective("first")'],
+ sleep:['返回等待指定毫秒后完成的 Promise。在 async 函数中可用 await。','async function hint(){ await api.sleep(500); api.toast("开始") }'],
+ setFontSize:['按 UI ID 设置字号，单位像素。','api.setFontSize("score", 22)'],
+ setColor:['按 UI ID 设置文字颜色，接受 CSS 颜色。','api.setColor("score", "#ffcc66")'],
+ setDevice:['设置 UI 显示范围：all、mobile 或 desktop。','api.setDevice("jumpHint","mobile")'],
+ onKey:['监听游戏中的键盘按键，使用 KeyboardEvent.code。默认按下，可选 up；返回取消监听函数。','api.onKey("KeyF", () => api.toast("F"))'],
+ onMouse:['监听视口鼠标按键。0 左键、1 中键、2 右键；可选 up。返回取消监听函数。','api.onMouse(0, () => api.sound("click"))'],
  onFrame:['注册逐帧回调，dt 以秒为单位。游戏暂停时停止，返回函数可取消注册。','api.onFrame(dt => update(dt))'],move:['按三个轴的增量移动物体。每帧移动时乘以 dt 可保持速度一致。','api.move(dt * 2, 0, 0)'],
  scale:['设置各轴缩放倍数。省略 y、z 时使用 x 的值。','api.scale(2)'],
  position:['设置物体在场景中的坐标。','api.position(3, 0, 1)'],
@@ -33,7 +45,7 @@ export const docs={
  onInteract:['为当前物体注册交互回调。开启交互后，玩家在范围内按 E 或点击提示即可触发；回调收到玩家句柄。','api.onInteract(player => { api.sound("click"); api.hide() })'],
  equip:['按物品 ID 切换手持物品。成功返回 true，未找到返回 false。','api.equip("lantern")']
 };
-export const apiDeclarations='interface F3D { readonly id:string; state:Record<string,any>; '+Object.entries(signatures).map(([k,v])=>'\n/** '+docs[k][0]+' */\n'+k+v+';').join(' ')+' } declare const api:F3D; declare const dt:number;';
+export const apiDeclarations='interface F3D { readonly id:string; x:number; y:number; z:number; direction:number; state:Record<string,any>; '+Object.entries(signatures).map(([k,v])=>'\n/** '+docs[k][0]+' */\n'+k+v+';').join(' ')+' } declare const api:F3D; declare const dt:number;';
 export function registerCompletions(monaco){
  const ts=monaco.languages.typescript||monaco.typescript;
  const lib=ts?.javascriptDefaults?.addExtraLib(apiDeclarations,'f3d-api.d.ts');

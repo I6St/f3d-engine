@@ -21,6 +21,11 @@ export function createGameUi(definitions, hud, releaseControls) {
     elements.set(definition.id,node);
     hud.append(node);
   }
+  const device=matchMedia('(pointer:coarse)');
+  function setDevice(id,mode){const node=elements.get(id);if(!node||!['all','mobile','desktop'].includes(mode))return false;node.dataset.device=mode;node.hidden=mode==='mobile'&&!device.matches||mode==='desktop'&&device.matches;return true}
+  function refresh(){for(const [id,node] of elements)setDevice(id,node.dataset.device||'all')}
+  for(const u of definitions)setDevice(u.id,u.device||'all');
+  device.addEventListener('change',refresh);
   function showMenu(title, controls) {
     if(panel.open)throw Error('已有菜单打开');
     if(!Array.isArray(controls))throw Error('菜单控件必须是数组');
@@ -49,8 +54,9 @@ export function createGameUi(definitions, hud, releaseControls) {
     return new Promise(resolve=>panel.addEventListener('close',()=>resolve({action,values:Object.fromEntries([...fields].map(([id,field])=>[id,field.value]))}),{once:true}));
   }
   return {
-    panel, reset(){clicks.clear();if(panel.open)panel.close();for(const u of definitions)elements.get(u.id).textContent=u.text},
+    panel, reset(){clicks.clear();if(panel.open)panel.close();for(const u of definitions){const n=elements.get(u.id);n.textContent=u.text;n.style.fontSize=u.size+'px';n.style.color=u.color;setDevice(u.id,u.device||'all')}},
     api:{
+      setDevice,setFontSize(id,size){const n=elements.get(id);if(!n||!Number.isFinite(size)||size<=0)return false;n.style.fontSize=size+'px';return true},setColor(id,color){const n=elements.get(id);if(!n||!CSS.supports('color',color))return false;n.style.color=color;return true},
       getText:id=>elements.get(id)?.textContent??null,
       setText(id,text){const node=elements.get(id);if(!node)return false;node.textContent=String(text);return true},
       clicked(id){const count=clicks.get(id)||0;if(!count)return false;clicks.set(id,count-1);return true},
