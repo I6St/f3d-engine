@@ -27,7 +27,13 @@ export function makeMesh(o){
  const box=(w,h,d,c,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z);
  const cone=(r,h,n,c,x,y,z)=>mesh(new T.ConeGeometry(r,h,n),c,x,y,z);
  const pick=a=>a[Math.floor(rand()*a.length)];
- if(o.children){for(const child of o.children)g.add(makeMesh(child))}
+ if(o.type==='text'){
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),text=o.text??'文字',font='96px '+(o.fontFamily||'sans-serif');
+   ctx.font=font;const width=Math.max(1,Math.ceil(ctx.measureText(text).width)+16);canvas.width=Math.min(4096,width);canvas.height=144;
+   ctx.font=font;ctx.fillStyle=o.color||'#ffffff';ctx.textBaseline='middle';ctx.fillText(text,8,72,canvas.width-12);
+   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+   const height=(o.fontSize||32)/32;const plane=new T.Mesh(new T.PlaneGeometry(height*canvas.width/144,height),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide}));plane.position.y=height/2;g.add(plane);
+ }else if(o.children){for(const child of o.children)g.add(makeMesh(child))}
  else if(o.type==='island'){
  for(let x=-6;x<=6;x++)for(let z=-4;z<=4;z++){
  const edge=(x/6.15)**2+(z/4.65)**2;if(edge>1.06+rand()*.07)continue;
@@ -60,7 +66,8 @@ export function makeMesh(o){
  else box(1,1,1,o.color||'#af9adb',0,.5,0);
  // Batch each prefab into vertex-colored geometry for a single draw call.
  if(!o.children && Object.values(o.textures||{}).some(Boolean)){g.children.forEach(m=>applySurface(m,o))}
- else if(!o.children){const parts=g.children.map(m=>{m.updateMatrix();const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();geo.applyMatrix4(m.matrix);geo.deleteAttribute('uv');const colors=new Float32Array(geo.attributes.position.count*3);for(let i=0;i<colors.length;i+=3)m.material.color.toArray(colors,i);geo.setAttribute('color',new T.BufferAttribute(colors,3));m.geometry.dispose();m.material.dispose();return geo});g.clear();const combined=mergeGeometries(parts);parts.forEach(p=>p.dispose());const m=new T.Mesh(combined,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));m.castShadow=m.receiveShadow=true;g.add(m)}
+ else if(!o.children && o.type!=='text'){const parts=g.children.map(m=>{m.updateMatrix();const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();geo.applyMatrix4(m.matrix);geo.deleteAttribute('uv');const colors=new Float32Array(geo.attributes.position.count*3);for(let i=0;i<colors.length;i+=3)m.material.color.toArray(colors,i);geo.setAttribute('color',new T.BufferAttribute(colors,3));m.geometry.dispose();m.material.dispose();return geo});g.clear();const combined=mergeGeometries(parts);parts.forEach(p=>p.dispose());const m=new T.Mesh(combined,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));m.castShadow=m.receiveShadow=true;g.add(m)}
+ if(o.opacity!==undefined&&o.opacity<1){const seen=new Set();g.traverse(node=>{for(const mat of [node.material].flat()){if(!mat||seen.has(mat))continue;seen.add(mat);mat.opacity*=Math.max(0,o.opacity);mat.transparent=true;mat.depthWrite=false}})}
  g.position.fromArray(o.position);g.rotation.set(...o.rotation);g.scale.fromArray(o.scale);g.visible=o.visible;g.userData.id=o.id;return g;
 }
 export function lighting(scene){scene.add(new T.HemisphereLight(0xfff4e7,0xc1adc7,2.1));const sun=new T.DirectionalLight(0xffebcd,2.15);sun.position.set(-7,14,8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;sun.shadow.normalBias=.025;scene.add(sun)}

@@ -17,6 +17,7 @@ function boot(project){
  function dialog(text){if(popup.open)return;body.textContent=String(text);popup.showModal();for(const k in keys)keys[k]=false;stick.x=stick.y=0;if(document.pointerLockElement)document.exitPointerLock();ok.focus()}
  const gameUi=createGameUi(project.ui,el('hud'),()=>{for(const k in keys)keys[k]=false;stick.x=stick.y=0;if(document.pointerLockElement)document.exitPointerLock()});
  ok.onclick=()=>popup.close();
+ let savingEnabled=true;const jumps=new Map();
  const deaths=new Map();let dying=false;
  function die(reason='script'){if(!running||!player||dying)return;dying=true;player.position.fromArray(props.position);vy=0;ground=false;for(const fn of deaths.values()){try{fn(reason)}catch(e){msg(e.message)}}dying=false}
  let contacts=new Map(),handles=new Map(),mainState={};
@@ -27,10 +28,10 @@ function boot(project){
    mainState={};scripts.clear();frameCallbacks.clear();
    const api=new Proxy({}, {get:(_,key)=>key==='state'?mainState:handle(player)[key],set:(_,key,value)=>Reflect.set(handle(player),key,value)});
    // Direct eval keeps object and item functions in this game's main lexical scope.
-   const compiler="return source => eval('(function(api, dt){' + source + '\\n})')";
+   const compiler="return source => eval('(function(api, dt, mouseButton){' + source + '\\n})')";
    try{compileScript=new Function('api', (project.mainScript||'')+'\n;'+compiler)(api)}
    catch(e){msg('main.js · '+e.message);compileScript=null}
-   if(typeof compileScript!=='function')compileScript=(source)=>new Function('api','dt',source);
+   if(typeof compileScript!=='function')compileScript=(source)=>new Function('api','dt','mouseButton',source);
    bindScripts();
  }
  function bindScripts(){
@@ -41,7 +42,7 @@ function boot(project){
    }
  }
  const listeners=new Map(),interact=el('interact'),scripts=new Map();let nearby=null;
- const bag=inventory(project,camera,world,entry=>{if(!running)return;try{if(!scripts.has(entry.id))scripts.set(entry.id,compileScript(entry.script||''));scripts.get(entry.id)(handle(player),0)}catch(e){msg(entry.name+' · '+e.message)}});
+ const bag=inventory(project,camera,world,(entry,mouseButton)=>{if(!running)return;try{if(!scripts.has(entry.id))scripts.set(entry.id,compileScript(entry.script||''));scripts.get(entry.id)(handle(player),0,mouseButton)}catch(e){msg(entry.name+' · '+e.message)}});
  function nearest(){let closest=null,best=Infinity;const box=new T.Box3();for(const m of objects){const cfg=m.userData.interaction;if(!cfg?.enabled||!m.visible||m===player)continue;const distance=box.setFromObject(m).distanceToPoint(player.position);if(distance<=cfg.range&&distance<best){closest=m;best=distance}}return closest}
  function activate(){if(!running)return;const m=nearest();try{if(m)listeners.get(m)?.(handle(player))}catch(e){msg(e.message)}}
  interact.onclick=activate;
@@ -57,7 +58,7 @@ function boot(project){
    if(handles.has(m))return handles.get(m);
    const id=m.userData.id;
    const api={id,state:{},get x(){return m.position.x},set x(v){m.position.x=v},get y(){return m.position.y},set y(v){m.position.y=v},get z(){return m.position.z},set z(v){m.position.z=v},get direction(){return m.rotation.y},set direction(v){m.rotation.y=v},lookAt:id=>{const target=objects.find(o=>o.userData.id===id);if(!target||target===m)return false;m.lookAt(target.position);return true},setPlayerModel:changePlayerModel,forcePerspective,sleep:ms=>new Promise(resolve=>setTimeout(resolve,Math.max(0,ms))),onKey:(key,fn,phase='down')=>listen(id,'key'+phase,key,fn),onMouse:(button,fn,phase='down')=>listen(id,'mouse'+phase,button,fn),move:(x,y,z)=>m.position.add(new T.Vector3(x,y,z)),scale:(x,y=x,z=x)=>m.scale.set(x,y,z),position:(x,y,z)=>m.position.set(x,y,z),rotate:(x,y,z)=>m.rotation.set(x,y,z),show:()=>m.visible=true,hide:()=>m.visible=false,camera:(x,y,z)=>{customCamera=true;camera.position.set(x,y,z);camera.lookAt(player.position)},follow:()=>customCamera=false,scene:id=>pendingScene=id,sound,save,
-     ...gameUi.api,onFrame,toast:msg,dialog,die,onDeath:fn=>deaths.set(m,fn),...bag.api,onInteract:callback=>listeners.set(m,callback),
+     ...gameUi.api,onFrame,onJump:fn=>{jumps.set(m,fn);return ()=>{if(jumps.get(m)===fn)jumps.delete(m)}},setSaveEnabled:enabled=>{savingEnabled=!!enabled},isSaveEnabled:()=>savingEnabled,toast:msg,dialog,die,onDeath:fn=>deaths.set(m,fn),...bag.api,onInteract:callback=>listeners.set(m,callback),
      object:id=>{const target=objects.find(o=>o.userData.id===id);return target?handle(target):null},
      spawn:(modelId,instanceId,x=0,y=0,z=0)=>{const model=project.models.find(o=>o.id===modelId);if(!model||!instanceId||api.object(instanceId))throw Error('模型 ID 不存在或实例 ID 已占用');const obj=makeMesh({id:instanceId,children:model.children,position:[x,y,z],rotation:[0,0,0],scale:[1,1,1],visible:true});obj.userData.modelId=modelId;root.add(obj);objects.push(obj);return handle(obj)},
      onCollision:(target,callback)=>{const key=JSON.stringify([id,target]);const entry=contacts.get(key)||{m,target,inside:false};entry.callback=callback;contacts.set(key,entry)}
@@ -67,9 +68,9 @@ function boot(project){
    for(const e of contacts.values()){const other=objects.find(o=>o.userData.id===e.target);const inside=!!other&&other!==e.m&&e.m.visible&&other.visible&&box(e.m).intersectsBox(box(other));if(inside&&!e.inside){try{e.callback(handle(other))}catch(err){msg(err.message)}}e.inside=inside}
  }
  const snapshot=()=>({scene:active.id,inventory:bag.snapshot(),item:bag.id(),objects:objects.map(m=>({id:m.userData.id,modelId:m.userData.modelId,position:m.position.toArray(),rotation:m.rotation.toArray().slice(0,3),scale:m.scale.toArray(),visible:m.visible})),yaw,pitch,firstPerson,locked,skin:player.userData.skin});
- function save(){try{localStorage.setItem(saveKey,JSON.stringify(snapshot()));msg('已保存到槽位 1')}catch{msg('浏览器存储不可用')}}
+ function save(){if(!savingEnabled)return false;try{localStorage.setItem(saveKey,JSON.stringify(snapshot()));msg('已保存到槽位 1');return true}catch{msg('浏览器存储不可用');return false}}
  function setup(id,saved){
- const next=project.scenes.find(s=>s.id===id||s.name===id)||project.scenes[0];if(!next.objects.some(o=>o.type==='player')){if(running)menu(true);msg('此场景没有玩家，请在编辑器中添加玩家');return false}active=next;deaths.clear();bindings.clear();dispose(root);root.clear();updates=[];objects=[];contacts.clear();handles.clear();listeners.clear();nearby=null;customCamera=false;
+ const next=project.scenes.find(s=>s.id===id||s.name===id)||project.scenes[0];if(!next.objects.some(o=>o.type==='player')){if(running)menu(true);msg('此场景没有玩家，请在编辑器中添加玩家');return false}active=next;jumps.clear();deaths.clear();bindings.clear();dispose(root);root.clear();updates=[];objects=[];contacts.clear();handles.clear();listeners.clear();nearby=null;customCamera=false;
  for(const o of active.objects){const m=makeMesh(o);m.userData.interaction=o.interaction;root.add(m);objects.push(m);const v=saved?.objects.find(p=>p.id===o.id);if(v){m.position.fromArray(v.position);m.rotation.set(...v.rotation);m.scale.fromArray(v.scale);m.visible=v.visible}if(o.type==='player'){player=m;props=o;m.traverse(part=>part.layers.set(1))}}
  changePlayerModel(saved?.skin??props.playerModel??'');if(saved)locked=saved.locked??!!project.lockPerspective;
  for(const v of saved?.objects||[]){if(!v.modelId||!project.models.some(m=>m.id===v.modelId))continue;const h=handle(player).spawn(v.modelId,v.id,...v.position);h.scale(...v.scale);h.rotate(...v.rotation);if(!v.visible)h.hide()}
@@ -80,18 +81,18 @@ function boot(project){
  }
  function menu(paused=false){running=false;if(document.pointerLockElement===r.domElement)document.exitPointerLock();el('perspective').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.y=0;el('touch').hidden=el('pause').hidden=el('hud').hidden=true;const m=el('menu');m.hidden=false;m.replaceChildren();const h=document.createElement('h1');h.textContent=project.menu.title;m.append(h);
  const btn=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;m.append(b)};
- if(paused){btn('返回游戏',play);btn('保存进度',save);btn('主菜单',()=>menu())}else{btn(project.menu.start,()=>{locked=!!project.lockPerspective;firstPerson=project.viewMode==='first';mainState={};gameUi.reset();if(setup(project.scenes[0].id)){bag.reset(props);play();startScripts()}});let slot;try{slot=JSON.parse(localStorage.getItem(saveKey))}catch{}if(slot)btn(project.menu.resume,()=>{if(setup(slot.scene,slot)){play();startScripts()}})}}
+ if(paused){btn('返回游戏',play);if(savingEnabled)btn('保存进度',save);btn('主菜单',()=>menu())}else{btn(project.menu.start,()=>{locked=!!project.lockPerspective;firstPerson=project.viewMode==='first';mainState={};savingEnabled=true;gameUi.reset();if(setup(project.scenes[0].id)){bag.reset(props);play();startScripts()}});let slot;try{slot=JSON.parse(localStorage.getItem(saveKey))}catch{}if(slot)btn(project.menu.resume,()=>{savingEnabled=true;if(setup(slot.scene,slot)){play();startScripts()}})}}
  function switchView(){if(locked)return;firstPerson=!firstPerson;customCamera=false;pitch=firstPerson?0:.52;el('perspective').textContent=firstPerson?'第一人称':'第三人称';if(!firstPerson&&document.pointerLockElement===r.domElement)document.exitPointerLock()}
  el('perspective').onclick=switchView;
  function play(){el('perspective').hidden=locked;el('perspective').textContent=firstPerson?'第一人称':'第三人称';el('menu').hidden=true;el('pause').hidden=el('hud').hidden=false;el('touch').hidden=!touch;running=true;window.focus()}
 
- function jump(){if(running&&ground){vy=Math.sqrt(2*(props.gravity||16)*(props.jump??2));ground=false;sound('jump')}}
+ function jump(){if(running&&ground){vy=Math.sqrt(2*(props.gravity||16)*(props.jump??2));ground=false;for(const fn of jumps.values()){try{fn(handle(player))}catch(e){msg(e.message)}}}}
  onkeydown=e=>{if(popup.open||gameUi.panel.open)return;if(running&&!e.repeat&&e.code==='KeyB'){bag.toggle();for(const k in keys)keys[k]=false;return}if(bag.opened)return;if(running&&/^Digit[0-9]$/.test(e.code)){bag.select((Number(e.code.slice(-1))+9)%10);return}if(!e.repeat)dispatch('keydown',e.code);keys[e.code]=true;if(running&&!e.repeat&&e.code==='KeyE')activate();if(e.code==='KeyV'&&!e.repeat&&running)switchView();if(e.code==='Space'){e.preventDefault();jump()}if(e.code==='Escape'&&running)menu(true)};onkeyup=e=>{keys[e.code]=false;dispatch('keyup',e.code)};onblur=()=>{if(running)menu(true)};
  el('pause').onclick=()=>menu(true);el('jump').onpointerdown=jump;
  const pad=el('stick');function joy(e){const b=pad.getBoundingClientRect();let x=(e.clientX-b.left-50)/40,y=(e.clientY-b.top-50)/40;const l=Math.max(1,Math.hypot(x,y));stick.x=x/l;stick.y=y/l;pad.firstChild.style.transform='translate('+stick.x*30+'px,'+stick.y*30+'px)'}
  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);joy(e)};pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))joy(e)};pad.onlostpointercapture=()=>{stick.x=stick.y=0;pad.firstChild.style.transform=''};
  r.domElement.addEventListener('wheel',e=>{if(running&&!bag.opened&&!popup.open&&!gameUi.panel.open){e.preventDefault();bag.cycle(e.deltaY)}},{passive:false});
- r.domElement.onpointerup=e=>{if(e.pointerType==='mouse')dispatch('mouseup',e.button)};r.domElement.oncontextmenu=e=>e.preventDefault();r.domElement.onpointerdown=e=>{if(e.pointerType==='mouse')dispatch('mousedown',e.button);if(e.button===2){bag.use();return}r.domElement.setPointerCapture(e.pointerId);if(running&&firstPerson&&e.pointerType==='mouse')r.domElement.requestPointerLock?.()?.catch(()=>{})};r.domElement.onpointermove=e=>{if(running&&(r.domElement.hasPointerCapture(e.pointerId)||document.pointerLockElement===r.domElement)){yaw-=e.movementX*.009;pitch=T.MathUtils.clamp(pitch+e.movementY*.006,firstPerson?-1.48:.18,firstPerson?1.48:1.22)}};
+ r.domElement.onpointerup=e=>{if(e.pointerType==='mouse')dispatch('mouseup',e.button)};r.domElement.oncontextmenu=e=>e.preventDefault();r.domElement.onpointerdown=e=>{if(e.pointerType==='mouse')dispatch('mousedown',e.button);if(e.pointerType==='mouse'&&(e.button===0||e.button===2))bag.use(e.button===0?'left':'right');if(e.button===2)return;r.domElement.setPointerCapture(e.pointerId);if(running&&firstPerson&&e.pointerType==='mouse')r.domElement.requestPointerLock?.()?.catch(()=>{})};r.domElement.onpointermove=e=>{if(running&&(r.domElement.hasPointerCapture(e.pointerId)||document.pointerLockElement===r.domElement)){yaw-=e.movementX*.009;pitch=T.MathUtils.clamp(pitch+e.movementY*.006,firstPerson?-1.48:.18,firstPerson?1.48:1.22)}};
  function resize(){r.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}onresize=resize;resize();
  setup(project.scenes[0].id);el('touch').hidden=true;
  if(project.menu.splash){el('menu').textContent='made with F3D engine';setTimeout(()=>menu(),900)}else menu();

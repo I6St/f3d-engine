@@ -29,8 +29,8 @@ export function inventory(project,camera,world,onUse){
  }
  function toggle(){if(panel.open){panel.close();return}if(!playing)return;if(document.pointerLockElement)document.exitPointerLock();panel.showModal()}
  open.onclick=toggle;
- function useCurrent(){if(playing&&!panel.open&&current)onUse(current)}
- use.onclick=useCurrent;
+ function useCurrent(mouseButton='right'){if(playing&&!panel.open&&current)onUse(current,mouseButton)}
+ use.onclick=()=>useCurrent('right');
  function reset(player={},save,legacy){
    const pack=Number.isSafeInteger(save?.capacity)?save.capacity:player.backpackSize??20;
    slots=new Slots(entries,player.hotbarSize??5,Math.min(4096,Math.max(0,Math.floor(pack)||0)));

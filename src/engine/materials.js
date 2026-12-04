@@ -15,7 +15,7 @@ export function applySurface(mesh,source){
    if(cache.has(url))return cache.get(url);
    const map=url?new T.TextureLoader().load(url):null;
    if(map)map.colorSpace=T.SRGBColorSpace;
-   const m=new T.MeshStandardMaterial({map,color:map?0xffffff:mesh.material.color,flatShading:true});
+   const m=new T.MeshStandardMaterial({map,transparent:!!map,alphaTest:map?.001:0,depthWrite:!map,color:map?0xffffff:mesh.material.color,flatShading:true});
    cache.set(url,m);return m;
  }
  const geo=mesh.geometry;
